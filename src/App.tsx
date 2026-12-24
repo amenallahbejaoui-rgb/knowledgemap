@@ -16,7 +16,7 @@ import {
   ChevronDown,
   
 } from "lucide-react";
-
+import DocumentsPage from "./pages/Documents";
 import Sidebar from "./components/Sidebar";
 import StatCard from "./components/StatCard";
 import { documents, stats } from "./data/mockData";
@@ -47,8 +47,18 @@ function App() {
   };
 
   const renderContent = () => {
-    if (activePage !== "Dashboard") {
-      return (
+if (activePage === "Documents") {
+  return (
+    <DocumentsPage
+      onGenerateGraph={(documentId) => {
+        console.log("Generate graph for:", documentId);
+        setActivePage("Knowledge Graphs");
+      }}
+    />
+  );
+}
+
+if (activePage !== "Dashboard") {      return (
         <div className="empty-page">
           <div className="empty-icon">
             <Network size={30} />
