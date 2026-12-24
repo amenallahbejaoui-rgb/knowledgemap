@@ -20,7 +20,7 @@ import DocumentsPage from "./pages/Documents";
 import Sidebar from "./components/Sidebar";
 import StatCard from "./components/StatCard";
 import { documents, stats } from "./data/mockData";
-
+import KnowledgeGraphPage from "./pages/KnowledgeGraph";
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [search, setSearch] = useState("");
@@ -53,9 +53,14 @@ if (activePage === "Documents") {
       onGenerateGraph={(documentId) => {
         console.log("Generate graph for:", documentId);
         setActivePage("Knowledge Graphs");
+        
       }}
+      
     />
   );
+}
+if (activePage === "Knowledge Graphs") {
+  return <KnowledgeGraphPage />;
 }
 
 if (activePage !== "Dashboard") {      return (
