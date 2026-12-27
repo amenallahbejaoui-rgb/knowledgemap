@@ -367,7 +367,7 @@ export default function KnowledgeGraphPage({
     <div className="knowledge-graph-page">
 
       {/* Heading */}
-      <div className="graph-page-heading">
+      <div className="graph-page-heading" data-aos="fade-up">
         <div>
           <div className="welcome-tag">
             <Network size={14} />
@@ -393,7 +393,7 @@ export default function KnowledgeGraphPage({
       </div>
 
       {/* Statistics */}
-      <div className="graph-stats">
+      <div className="graph-stats" data-aos="fade-up" data-aos-delay="100">
         <div>
           <Network size={18} />
           <span>Total Nodes</span>
@@ -420,7 +420,7 @@ export default function KnowledgeGraphPage({
       </div>
 
       {/* Graph workspace */}
-      <section className="panel graph-workspace">
+      <section className="panel graph-workspace" data-aos="fade-up" data-aos-delay="150">
 
         <div className="graph-toolbar">
           <div className="graph-search">

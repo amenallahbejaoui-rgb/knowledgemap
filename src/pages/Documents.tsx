@@ -16,36 +16,21 @@ import {
   Filter,
   ArrowUpRight,
 } from "lucide-react";
-
-import { documents as initialDocuments } from "../data/mockData";
-
-type DocumentStatus = "Completed" | "Processing" | "Uploaded";
-
-interface DocumentItem {
-  id: string;
-  name: string;
-  category: string;
-  date: string;
-  status: DocumentStatus;
-  concepts: number;
-  pages: number;
-  file?: File;
-}
+import type { DocumentItem, DocumentStatus } from "../data/mockData";
 
 interface DocumentsProps {
+  documents: DocumentItem[];
+  onUploadFiles: (files: FileList | File[]) => void;
+  onDeleteDocument: (documentId: string) => void;
   onGenerateGraph: (documentId: string) => void;
 }
 
 export default function DocumentsPage({
+  documents,
+  onUploadFiles,
+  onDeleteDocument,
   onGenerateGraph,
 }: DocumentsProps) {
-  const [docs, setDocs] = useState<DocumentItem[]>(
-  initialDocuments.map((doc) => ({
-    ...doc,
-    status: doc.status as DocumentStatus,
-  }))
-);
-
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [selectedDoc, setSelectedDoc] =
@@ -63,7 +48,7 @@ export default function DocumentsPage({
   ];
 
   const filteredDocs = useMemo(() => {
-    return docs.filter((doc) => {
+    return documents.filter((doc) => {
       const matchesSearch =
         doc.name.toLowerCase().includes(search.toLowerCase());
 
@@ -72,38 +57,7 @@ export default function DocumentsPage({
 
       return matchesSearch && matchesFilter;
     });
-  }, [docs, search, filter]);
-
-  const uploadFiles = (files: FileList | File[]) => {
-    const pdfFiles = Array.from(files).filter(
-      (file) => file.type === "application/pdf" ||
-        file.name.toLowerCase().endsWith(".pdf")
-    );
-
-    if (!pdfFiles.length) {
-      alert("Please select valid PDF files.");
-      return;
-    }
-
-    const newDocuments: DocumentItem[] = pdfFiles.map(
-      (file, index) => ({
-        id: `DOC-${Date.now()}-${index}`,
-        name: file.name,
-        category: "Uncategorized",
-        date: new Date().toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        }),
-        status: "Uploaded",
-        concepts: 0,
-        pages: 0,
-        file,
-      })
-    );
-
-    setDocs((previous) => [...newDocuments, ...previous]);
-  };
+  }, [documents, search, filter]);
 
   const deleteDocument = (id: string) => {
     const confirmed = window.confirm(
@@ -112,9 +66,7 @@ export default function DocumentsPage({
 
     if (!confirmed) return;
 
-    setDocs((previous) =>
-      previous.filter((doc) => doc.id !== id)
-    );
+    onDeleteDocument(id);
 
     setSelectedDoc(null);
     setMenuId(null);
@@ -135,11 +87,11 @@ export default function DocumentsPage({
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragging(false);
-    uploadFiles(e.dataTransfer.files);
+    onUploadFiles(e.dataTransfer.files);
   };
 
   return (
-    <div className="documents-page">
+    <div className="documents-page" data-aos="fade-up">
 
       {/* Page heading */}
       <div className="documents-heading">
@@ -171,7 +123,7 @@ export default function DocumentsPage({
           multiple
           hidden
           onChange={(e) => {
-            if (e.target.files) uploadFiles(e.target.files);
+            if (e.target.files) onUploadFiles(e.target.files);
             e.target.value = "";
           }}
         />
@@ -183,7 +135,7 @@ export default function DocumentsPage({
           <FileText size={19} />
           <div>
             <span>Total documents</span>
-            <strong>{docs.length}</strong>
+            <strong>            {documents.length}</strong>
           </div>
         </div>
 
@@ -192,7 +144,7 @@ export default function DocumentsPage({
           <div>
             <span>Completed</span>
             <strong>
-              {docs.filter(d => d.status === "Completed").length}
+              {documents.filter(d => d.status === "Completed").length}
             </strong>
           </div>
         </div>
@@ -202,7 +154,7 @@ export default function DocumentsPage({
           <div>
             <span>Processing</span>
             <strong>
-              {docs.filter(d => d.status === "Processing").length}
+              {documents.filter(d => d.status === "Processing").length}
             </strong>
           </div>
         </div>
@@ -212,7 +164,7 @@ export default function DocumentsPage({
           <div>
             <span>Total concepts</span>
             <strong>
-              {docs.reduce((sum, doc) => sum + doc.concepts, 0)}
+              {documents.reduce((sum, doc) => sum + doc.concepts, 0)}
             </strong>
           </div>
         </div>
@@ -220,6 +172,8 @@ export default function DocumentsPage({
 
       {/* Upload zone */}
       <div
+        data-aos="fade-up"
+        data-aos-delay="100"
         className={`documents-dropzone ${dragging ? "dragging" : ""}`}
         onDragOver={(e) => {
           e.preventDefault();
@@ -243,7 +197,7 @@ export default function DocumentsPage({
       </div>
 
       {/* Document library */}
-      <section className="panel library-panel">
+      <section className="panel library-panel" data-aos="fade-up">
 
         <div className="panel-header library-header">
           <div>
@@ -391,7 +345,7 @@ export default function DocumentsPage({
         </div>
 
         <div className="library-footer">
-          Showing {filteredDocs.length} of {docs.length} documents
+          Showing {filteredDocs.length} of {documents.length} documents
         </div>
       </section>
 
