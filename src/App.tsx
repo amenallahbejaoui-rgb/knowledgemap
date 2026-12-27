@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import AOS from "aos";
 import {
   Search,
   Bell,
@@ -19,56 +20,100 @@ import {
 import DocumentsPage from "./pages/Documents";
 import Sidebar from "./components/Sidebar";
 import StatCard from "./components/StatCard";
-import { documents, stats } from "./data/mockData";
+import {
+  documents,
+  getDashboardStats,
+  type DocumentItem,
+} from "./data/mockData";
 import KnowledgeGraphPage from "./pages/KnowledgeGraph";
+
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+  const [documentItems, setDocumentItems] =
+    useState<DocumentItem[]>(documents);
   const [selectedDocumentId, setSelectedDocumentId] =
     useState<string>("DOC-001");
   const [search, setSearch] = useState("");
-  const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
+  const [recentlyAddedFiles, setRecentlyAddedFiles] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    AOS.refreshHard();
+  }, [activePage, documentItems.length]);
+
   const filteredDocuments = useMemo(() => {
-    return documents.filter((doc) =>
+    return documentItems.filter((doc) =>
       doc.name.toLowerCase().includes(search.toLowerCase())
     );
-  }, [search]);
+  }, [documentItems, search]);
 
   const handleUpload = (files: FileList | null) => {
     if (!files) return;
 
     const pdfs = Array.from(files).filter(
-      (file) => file.type === "application/pdf"
+      (file) =>
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf")
     );
 
-    setUploadedFiles((previous) => [
-      ...previous,
-      ...pdfs.map((file) => file.name),
-    ]);
+    if (pdfs.length === 0) {
+      window.alert("Please select valid PDF files.");
+      return;
+    }
+
+    const newDocuments: DocumentItem[] = pdfs.map((file, index) => ({
+      id: `DOC-${Date.now()}-${index}`,
+      name: file.name,
+      category: "Uncategorized",
+      date: new Date().toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+      status: "Uploaded",
+      concepts: 0,
+      pages: 0,
+      relationships: 0,
+      file,
+    }));
+
+    setDocumentItems((previous) => [...newDocuments, ...previous]);
+    setRecentlyAddedFiles(pdfs.map((file) => file.name));
   };
 
-  const renderContent = () => {
-if (activePage === "Documents") {
-  return (
-    <DocumentsPage
-      onGenerateGraph={(documentId) => {
-        setSelectedDocumentId(documentId);
-        setActivePage("Knowledge Graphs");
-      }}
-    />
-  );
-}
-if (activePage === "Knowledge Graphs") {
-  return (
-    <KnowledgeGraphPage
-      key={selectedDocumentId}
-      documentId={selectedDocumentId}
-    />
-  );
-}
+  const handleDeleteDocument = (documentId: string) => {
+    setDocumentItems((previous) =>
+      previous.filter((doc) => doc.id !== documentId)
+    );
+  };
 
-if (activePage !== "Dashboard") {      return (
+  const dashboardStats = getDashboardStats(documentItems);
+
+  const renderContent = () => {
+    if (activePage === "Documents") {
+      return (
+        <DocumentsPage
+          documents={documentItems}
+          onUploadFiles={handleUpload}
+          onDeleteDocument={handleDeleteDocument}
+          onGenerateGraph={(documentId) => {
+            setSelectedDocumentId(documentId);
+            setActivePage("Knowledge Graphs");
+          }}
+        />
+      );
+    }
+    if (activePage === "Knowledge Graphs") {
+      return (
+        <KnowledgeGraphPage
+          key={selectedDocumentId}
+          documentId={selectedDocumentId}
+        />
+      );
+    }
+
+    if (activePage !== "Dashboard") {
+      return (
         <div className="empty-page">
           <div className="empty-icon">
             <Network size={30} />
@@ -91,7 +136,7 @@ if (activePage !== "Dashboard") {      return (
     return (
       <>
         {/* Welcome section */}
-        <section className="welcome-section">
+        <section className="welcome-section" data-aos="fade-up">
           <div>
             <div className="welcome-tag">
               <Sparkles size={14} />
@@ -114,14 +159,14 @@ if (activePage !== "Dashboard") {      return (
         </section>
 
         {/* Statistics */}
-        <section className="stats-grid">
-          {stats.map((stat) => (
+        <section className="stats-grid" data-aos="fade-up" data-aos-delay="100">
+          {dashboardStats.map((stat) => (
             <StatCard key={stat.title} {...stat} />
           ))}
         </section>
 
         {/* Main content */}
-        <section className="dashboard-grid">
+        <section className="dashboard-grid" data-aos="fade-up" data-aos-delay="150">
 
           {/* Recent documents */}
           <div className="panel documents-panel">
@@ -192,7 +237,15 @@ if (activePage !== "Dashboard") {      return (
                     {doc.concepts || "—"}
                   </span>
 
-                  <button className="icon-button" aria-label="Document options">
+                  <button
+                    className="icon-button"
+                    aria-label={`View graph for ${doc.name}`}
+                    disabled={doc.status !== "Completed"}
+                    onClick={() => {
+                      setSelectedDocumentId(doc.id);
+                      setActivePage("Knowledge Graphs");
+                    }}
+                  >
                     <MoreHorizontal size={19} />
                   </button>
                 </div>
@@ -287,12 +340,15 @@ if (activePage !== "Dashboard") {      return (
                 accept=".pdf,application/pdf"
                 multiple
                 hidden
-                onChange={(e) => handleUpload(e.target.files)}
+                onChange={(e) => {
+                  handleUpload(e.target.files);
+                  e.target.value = "";
+                }}
               />
 
-              {uploadedFiles.length > 0 && (
+              {recentlyAddedFiles.length > 0 && (
                 <div className="upload-feedback">
-                  {uploadedFiles.slice(-2).map((file, i) => (
+                  {recentlyAddedFiles.slice(-2).map((file, i) => (
                     <div key={`${file}-${i}`}>
                       <FileText size={14} />
                       <span>{file}</span>
@@ -308,7 +364,7 @@ if (activePage !== "Dashboard") {      return (
         </section>
 
         {/* Activity */}
-        <section className="panel activity-panel">
+        <section className="panel activity-panel" data-aos="fade-up">
           <div className="panel-header">
             <div>
               <h2>Recent Activity</h2>

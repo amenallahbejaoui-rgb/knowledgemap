@@ -1,4 +1,18 @@
-export const documents = [
+export type DocumentStatus = "Completed" | "Processing" | "Uploaded";
+
+export interface DocumentItem {
+  id: string;
+  name: string;
+  category: string;
+  date: string;
+  status: DocumentStatus;
+  concepts: number;
+  pages: number;
+  relationships: number;
+  file?: File;
+}
+
+export const documents: DocumentItem[] = [
   {
     id: "DOC-001",
     name: "Introduction to Artificial Intelligence.pdf",
@@ -7,6 +21,7 @@ export const documents = [
     status: "Completed",
     concepts: 42,
     pages: 28,
+    relationships: 68,
   },
   {
     id: "DOC-002",
@@ -16,6 +31,7 @@ export const documents = [
     status: "Completed",
     concepts: 36,
     pages: 45,
+    relationships: 54,
   },
   {
     id: "DOC-003",
@@ -25,6 +41,7 @@ export const documents = [
     status: "Processing",
     concepts: 0,
     pages: 62,
+    relationships: 0,
   },
   {
     id: "DOC-004",
@@ -34,32 +51,33 @@ export const documents = [
     status: "Completed",
     concepts: 28,
     pages: 31,
+    relationships: 43,
   },
 ];
 
-export const stats = [
+export const getDashboardStats = (items: DocumentItem[]) => [
   {
     title: "Total Documents",
-    value: "24",
-    change: "+3 this week",
+    value: String(items.length),
+    change: "in your library",
     icon: "files",
   },
   {
     title: "Knowledge Graphs",
-    value: "18",
-    change: "+2 this week",
+    value: String(items.filter((doc) => doc.status === "Completed").length),
+    change: "generated",
     icon: "network",
   },
   {
     title: "Extracted Concepts",
-    value: "1,284",
-    change: "+156 this week",
+    value: items.reduce((total, doc) => total + doc.concepts, 0).toLocaleString(),
+    change: "across documents",
     icon: "brain",
   },
   {
     title: "Relationships",
-    value: "3,652",
-    change: "+428 this week",
+    value: items.reduce((total, doc) => total + doc.relationships, 0).toLocaleString(),
+    change: "in your graphs",
     icon: "git-branch",
   },
 ];
