@@ -47,7 +47,7 @@ function App() {
     );
   }, [documentItems, search]);
 
-  const handleUpload = (files: FileList | null) => {
+  const handleUpload = (files: FileList | File[] | null) => {
     if (!files) return;
 
     const pdfs = Array.from(files).filter(
