@@ -1638,6 +1638,63 @@ button {
   color: var(--muted);
 }
 
+.api-message {
+  margin-bottom: 16px;
+  padding: 12px 15px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8f9ff;
+  color: #29354c;
+  font-size: 12px;
+}
+
+.api-message.error {
+  border-color: #f0b7b7;
+  background: #fff4f4;
+  color: #a83232;
+}
+
+.investigation-summary {
+  margin-bottom: 18px;
+}
+
+.investigation-summary h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.investigation-concepts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.investigation-concepts span {
+  padding: 5px 8px;
+  border-radius: 14px;
+  background: #eef1ff;
+  color: #5269e8;
+  font-size: 10px;
+}
+
+.graph-empty-state {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--primary);
+  text-align: center;
+}
+
+.document-modal {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
 .connected-node {
   width: 100%;
   display: flex;

@@ -11,11 +11,13 @@ import {
 
 interface SidebarProps {
   activePage: string;
+  documentCount: number;
   onNavigate: (page: string) => void;
 }
 
 export default function Sidebar({
   activePage,
+  documentCount,
   onNavigate,
 }: SidebarProps) {
   const menu = [
@@ -50,7 +52,7 @@ export default function Sidebar({
               <Icon size={19} strokeWidth={1.8} />
               <span>{item.name}</span>
               {item.name === "Documents" && (
-                <span className="nav-count">24</span>
+                <span className="nav-count">{documentCount}</span>
               )}
             </button>
           );

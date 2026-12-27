@@ -6,7 +6,6 @@ import {
   Plus,
   UploadCloud,
   FileText,
-  MoreHorizontal,
   ArrowUpRight,
   ArrowRight,
   Network,
@@ -20,22 +19,45 @@ import {
 import DocumentsPage from "./pages/Documents";
 import Sidebar from "./components/Sidebar";
 import StatCard from "./components/StatCard";
+import type { DocumentItem } from "./types";
 import {
-  documents,
-  getDashboardStats,
-  type DocumentItem,
-} from "./data/mockData";
+  fetchDocuments,
+  getApiErrorMessage,
+  removeDocument,
+  uploadDocument,
+} from "./services/api";
 import KnowledgeGraphPage from "./pages/KnowledgeGraph";
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [documentItems, setDocumentItems] =
-    useState<DocumentItem[]>(documents);
+    useState<DocumentItem[]>([]);
   const [selectedDocumentId, setSelectedDocumentId] =
-    useState<string>("DOC-001");
+    useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [recentlyAddedFiles, setRecentlyAddedFiles] = useState<string[]>([]);
+  const [isLoadingDocuments, setIsLoadingDocuments] = useState(true);
+  const [isUploading, setIsUploading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let isCurrent = true;
+    fetchDocuments()
+      .then((items) => {
+        if (isCurrent) setDocumentItems(items);
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) setApiError(getApiErrorMessage(error));
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoadingDocuments(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
 
   useEffect(() => {
     AOS.refreshHard();
@@ -47,7 +69,7 @@ function App() {
     );
   }, [documentItems, search]);
 
-  const handleUpload = (files: FileList | File[] | null) => {
+  const handleUpload = async (files: FileList | File[] | null) => {
     if (!files) return;
 
     const pdfs = Array.from(files).filter(
@@ -57,37 +79,89 @@ function App() {
     );
 
     if (pdfs.length === 0) {
-      window.alert("Please select valid PDF files.");
+      setApiError("Please select valid PDF files.");
       return;
     }
 
-    const newDocuments: DocumentItem[] = pdfs.map((file, index) => ({
-      id: `DOC-${Date.now()}-${index}`,
-      name: file.name,
-      category: "Uncategorized",
-      date: new Date().toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      }),
-      status: "Uploaded",
-      concepts: 0,
-      pages: 0,
-      relationships: 0,
-      file,
-    }));
+    setApiError(null);
+    setIsUploading(true);
+    try {
+      const results = await Promise.allSettled(pdfs.map(uploadDocument));
+      const uploadedDocuments: DocumentItem[] = [];
+      const failures: string[] = [];
 
-    setDocumentItems((previous) => [...newDocuments, ...previous]);
-    setRecentlyAddedFiles(pdfs.map((file) => file.name));
+      results.forEach((result) => {
+        if (result.status === "fulfilled") {
+          uploadedDocuments.push(result.value);
+        } else {
+          failures.push(getApiErrorMessage(result.reason));
+        }
+      });
+
+      if (uploadedDocuments.length > 0) {
+        setDocumentItems((previous) => [...uploadedDocuments, ...previous]);
+        setRecentlyAddedFiles(uploadedDocuments.map((doc) => doc.name));
+      }
+      setApiError(failures.length > 0 ? failures.join(" ") : null);
+    } finally {
+      setIsUploading(false);
+    }
   };
 
-  const handleDeleteDocument = (documentId: string) => {
-    setDocumentItems((previous) =>
-      previous.filter((doc) => doc.id !== documentId)
-    );
+  const handleDeleteDocument = async (documentId: string): Promise<boolean> => {
+    setApiError(null);
+    try {
+      await removeDocument(documentId);
+      setDocumentItems((previous) =>
+        previous.filter((doc) => doc.id !== documentId)
+      );
+      return true;
+    } catch (error) {
+      setApiError(getApiErrorMessage(error));
+      return false;
+    }
   };
 
-  const dashboardStats = getDashboardStats(documentItems);
+  const openGraph = (documentId: string) => {
+    setSelectedDocumentId(documentId);
+    setActivePage("Knowledge Graphs");
+  };
+
+  const firstGraphDocument = documentItems.find(
+    (doc) => doc.status === "Completed"
+  );
+  const dashboardStats = [
+    {
+      title: "Total Documents",
+      value: String(documentItems.length),
+      change: "in your library",
+      icon: "files",
+    },
+    {
+      title: "Knowledge Graphs",
+      value: String(
+        documentItems.filter((doc) => doc.status === "Completed").length
+      ),
+      change: "generated",
+      icon: "network",
+    },
+    {
+      title: "Extracted Concepts",
+      value: documentItems
+        .reduce((total, doc) => total + doc.concepts, 0)
+        .toLocaleString(),
+      change: "across documents",
+      icon: "brain",
+    },
+    {
+      title: "Relationships",
+      value: documentItems
+        .reduce((total, doc) => total + doc.relationships, 0)
+        .toLocaleString(),
+      change: "in your graphs",
+      icon: "git-branch",
+    },
+  ];
 
   const renderContent = () => {
     if (activePage === "Documents") {
@@ -95,19 +169,18 @@ function App() {
         <DocumentsPage
           documents={documentItems}
           onUploadFiles={handleUpload}
+          isUploading={isUploading}
           onDeleteDocument={handleDeleteDocument}
-          onGenerateGraph={(documentId) => {
-            setSelectedDocumentId(documentId);
-            setActivePage("Knowledge Graphs");
-          }}
+          onGenerateGraph={openGraph}
         />
       );
     }
     if (activePage === "Knowledge Graphs") {
       return (
         <KnowledgeGraphPage
-          key={selectedDocumentId}
+          key={selectedDocumentId ?? "no-document"}
           documentId={selectedDocumentId}
+          onBackToDocuments={() => setActivePage("Documents")}
         />
       );
     }
@@ -219,15 +292,15 @@ function App() {
                   <span>
                     <span
                       className={`status ${
-                        doc.status === "Completed"
-                          ? "completed"
-                          : "processing"
+                        doc.status.toLowerCase()
                       }`}
                     >
                       {doc.status === "Completed" ? (
                         <CheckCircle2 size={13} />
-                      ) : (
+                      ) : doc.status === "Processing" ? (
                         <LoaderCircle size={13} />
+                      ) : (
+                        <Clock3 size={13} />
                       )}
                       {doc.status}
                     </span>
@@ -241,12 +314,9 @@ function App() {
                     className="icon-button"
                     aria-label={`View graph for ${doc.name}`}
                     disabled={doc.status !== "Completed"}
-                    onClick={() => {
-                      setSelectedDocumentId(doc.id);
-                      setActivePage("Knowledge Graphs");
-                    }}
+                    onClick={() => openGraph(doc.id)}
                   >
-                    <MoreHorizontal size={19} />
+                    <ArrowUpRight size={17} />
                   </button>
                 </div>
               ))}
@@ -276,7 +346,11 @@ function App() {
                 </div>
                 <button
                   className="icon-button"
-                  onClick={() => setActivePage("Knowledge Graphs")}
+                  onClick={() =>
+                    firstGraphDocument
+                      ? openGraph(firstGraphDocument.id)
+                      : setActivePage("Documents")
+                  }
                 >
                   <ArrowUpRight size={19} />
                 </button>
@@ -290,13 +364,18 @@ function App() {
 
                 <div className="graph-node node-main">
                   <Network size={19} />
-                  <span>AI</span>
+                  <span>{firstGraphDocument?.top_concepts[0]?.title ?? "—"}</span>
                 </div>
 
-                <div className="graph-node node-one">ML</div>
-                <div className="graph-node node-two">NLP</div>
-                <div className="graph-node node-three">DL</div>
-                <div className="graph-node node-four">CV</div>
+                {firstGraphDocument?.top_concepts.slice(1, 5).map((concept, index) => (
+                  <div
+                    className={`graph-node node-${["one", "two", "three", "four"][index]}`}
+                    key={`${concept.title}-${concept.page}`}
+                    title={concept.title}
+                  >
+                    {concept.title}
+                  </div>
+                ))}
               </div>
 
               <div className="graph-legend">
@@ -306,7 +385,11 @@ function App() {
 
               <button
                 className="graph-button"
-                onClick={() => setActivePage("Knowledge Graphs")}
+              onClick={() =>
+                firstGraphDocument
+                  ? openGraph(firstGraphDocument.id)
+                  : setActivePage("Documents")
+              }
               >
                 Explore knowledge graphs
                 <ArrowRight size={16} />
@@ -328,9 +411,12 @@ function App() {
               <button
                 className="dropzone"
                 onClick={() => fileInput.current?.click()}
+                disabled={isUploading}
               >
                 <UploadCloud size={24} />
-                <strong>Click to upload PDF</strong>
+                <strong>
+                  {isUploading ? "Investigating PDFs..." : "Click to upload PDF"}
+                </strong>
                 <span>PDF files only</span>
               </button>
 
@@ -341,7 +427,7 @@ function App() {
                 multiple
                 hidden
                 onChange={(e) => {
-                  handleUpload(e.target.files);
+                  void handleUpload(e.target.files);
                   e.target.value = "";
                 }}
               />
@@ -355,7 +441,7 @@ function App() {
                     </div>
                   ))}
                   <span>
-                    Files selected. Backend processing will be added later.
+                    PDFs investigated and saved to your workspace.
                   </span>
                 </div>
               )}
@@ -374,38 +460,23 @@ function App() {
           </div>
 
           <div className="activity-list">
-            <div className="activity-item">
-              <div className="activity-symbol green">
-                <CheckCircle2 size={17} />
+            {documentItems.slice(0, 3).map((doc) => (
+              <div className="activity-item" key={doc.id}>
+                <div className="activity-symbol green">
+                  <CheckCircle2 size={17} />
+                </div>
+                <div>
+                  <strong>PDF investigation complete</strong>
+                  <p>{doc.name}</p>
+                </div>
+                <span>{doc.date}</span>
               </div>
-              <div>
-                <strong>Knowledge graph generated</strong>
-                <p>Introduction to Artificial Intelligence.pdf</p>
-              </div>
-              <span>2 hours ago</span>
-            </div>
-
-            <div className="activity-item">
-              <div className="activity-symbol blue">
-                <UploadCloud size={17} />
-              </div>
-              <div>
-                <strong>New document uploaded</strong>
-                <p>Deep Learning Research.pdf</p>
-              </div>
-              <span>Yesterday</span>
-            </div>
-
-            <div className="activity-item">
-              <div className="activity-symbol purple">
-                <Network size={17} />
-              </div>
-              <div>
-                <strong>New concepts extracted</strong>
-                <p>36 concepts discovered in Machine Learning Fundamentals</p>
-              </div>
-              <span>2 days ago</span>
-            </div>
+            ))}
+            {documentItems.length === 0 && (
+              <p className="no-results">
+                Uploaded investigations will appear here.
+              </p>
+            )}
           </div>
         </section>
       </>
@@ -416,6 +487,7 @@ function App() {
     <div className="app-container">
       <Sidebar
         activePage={activePage}
+        documentCount={documentItems.length}
         onNavigate={(page) =>
           setActivePage(page === "Upload Document" ? "Documents" : page)
         }
@@ -447,6 +519,16 @@ function App() {
         </header>
 
         <div className="page-content">
+          {apiError && (
+            <div className="api-message error" role="alert">
+              {apiError}
+            </div>
+          )}
+          {isLoadingDocuments && (
+            <div className="api-message" role="status">
+              Loading documents...
+            </div>
+          )}
           {renderContent()}
         </div>
 

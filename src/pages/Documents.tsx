@@ -16,18 +16,20 @@ import {
   Filter,
   ArrowUpRight,
 } from "lucide-react";
-import type { DocumentItem, DocumentStatus } from "../data/mockData";
+import type { DocumentItem, DocumentStatus } from "../types";
 
 interface DocumentsProps {
   documents: DocumentItem[];
-  onUploadFiles: (files: FileList | File[]) => void;
-  onDeleteDocument: (documentId: string) => void;
+  onUploadFiles: (files: FileList | File[]) => Promise<void> | void;
+  isUploading: boolean;
+  onDeleteDocument: (documentId: string) => Promise<boolean>;
   onGenerateGraph: (documentId: string) => void;
 }
 
 export default function DocumentsPage({
   documents,
   onUploadFiles,
+  isUploading,
   onDeleteDocument,
   onGenerateGraph,
 }: DocumentsProps) {
@@ -59,14 +61,15 @@ export default function DocumentsPage({
     });
   }, [documents, search, filter]);
 
-  const deleteDocument = (id: string) => {
+  const deleteDocument = async (id: string) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this document?"
     );
 
     if (!confirmed) return;
 
-    onDeleteDocument(id);
+    const deleted = await onDeleteDocument(id);
+    if (!deleted) return;
 
     setSelectedDoc(null);
     setMenuId(null);
@@ -87,7 +90,7 @@ export default function DocumentsPage({
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragging(false);
-    onUploadFiles(e.dataTransfer.files);
+    if (!isUploading) void onUploadFiles(e.dataTransfer.files);
   };
 
   return (
@@ -111,9 +114,10 @@ export default function DocumentsPage({
         <button
           className="primary-button"
           onClick={() => fileInput.current?.click()}
+          disabled={isUploading}
         >
           <UploadCloud size={18} />
-          Upload PDF
+          {isUploading ? "Investigating..." : "Upload PDF"}
         </button>
 
         <input
@@ -123,7 +127,7 @@ export default function DocumentsPage({
           multiple
           hidden
           onChange={(e) => {
-            if (e.target.files) onUploadFiles(e.target.files);
+            if (e.target.files) void onUploadFiles(e.target.files);
             e.target.value = "";
           }}
         />
@@ -135,7 +139,7 @@ export default function DocumentsPage({
           <FileText size={19} />
           <div>
             <span>Total documents</span>
-            <strong>            {documents.length}</strong>
+            <strong>{documents.length}</strong>
           </div>
         </div>
 
@@ -175,20 +179,25 @@ export default function DocumentsPage({
         data-aos="fade-up"
         data-aos-delay="100"
         className={`documents-dropzone ${dragging ? "dragging" : ""}`}
+        aria-disabled={isUploading}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragging(true);
+          if (!isUploading) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        onClick={() => fileInput.current?.click()}
+        onClick={() => {
+          if (!isUploading) fileInput.current?.click();
+        }}
       >
         <div className="dropzone-icon">
           <UploadCloud size={27} />
         </div>
 
         <div>
-          <strong>Drop your PDF documents here</strong>
+          <strong>
+            {isUploading ? "Investigating your PDF..." : "Drop your PDF documents here"}
+          </strong>
           <p>
             Or <span>browse files</span> from your computer.
           </p>
@@ -410,6 +419,22 @@ export default function DocumentsPage({
                 <strong>{selectedDoc.status}</strong>
               </div>
             </div>
+
+            <section className="details-section investigation-summary">
+              <h3>Investigation summary</h3>
+              <p>{selectedDoc.summary}</p>
+              <span>Extracted concepts</span>
+              <div className="investigation-concepts">
+                {selectedDoc.top_concepts.map((concept) => (
+                  <span key={`${concept.title}-${concept.page}`}>
+                    {concept.title} · p. {concept.page}
+                  </span>
+                ))}
+                {selectedDoc.top_concepts.length === 0 && (
+                  <span>No key concepts were detected.</span>
+                )}
+              </div>
+            </section>
 
             <div className="modal-actions">
               <button
