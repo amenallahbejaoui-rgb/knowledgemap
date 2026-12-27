@@ -40,8 +40,11 @@ export default function DocumentsPage({
   onGenerateGraph,
 }: DocumentsProps) {
   const [docs, setDocs] = useState<DocumentItem[]>(
-    initialDocuments as DocumentItem[]
-  );
+  initialDocuments.map((doc) => ({
+    ...doc,
+    status: doc.status as DocumentStatus,
+  }))
+);
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");

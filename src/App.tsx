@@ -23,6 +23,8 @@ import { documents, stats } from "./data/mockData";
 import KnowledgeGraphPage from "./pages/KnowledgeGraph";
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+  const [selectedDocumentId, setSelectedDocumentId] =
+    useState<string>("DOC-001");
   const [search, setSearch] = useState("");
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -51,16 +53,19 @@ if (activePage === "Documents") {
   return (
     <DocumentsPage
       onGenerateGraph={(documentId) => {
-        console.log("Generate graph for:", documentId);
+        setSelectedDocumentId(documentId);
         setActivePage("Knowledge Graphs");
-        
       }}
-      
     />
   );
 }
 if (activePage === "Knowledge Graphs") {
-  return <KnowledgeGraphPage />;
+  return (
+    <KnowledgeGraphPage
+      key={selectedDocumentId}
+      documentId={selectedDocumentId}
+    />
+  );
 }
 
 if (activePage !== "Dashboard") {      return (

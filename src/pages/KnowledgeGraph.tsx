@@ -263,12 +263,60 @@ const initialEdges: Edge[] = [
   },
 ];
 
-export default function KnowledgeGraphPage() {
+type DocumentGraphConfig = {
+  title: string;
+  nodeIds: string[];
+};
+
+const documentGraphs: Record<string, DocumentGraphConfig> = {
+  "DOC-001": {
+    title: "Artificial Intelligence",
+    nodeIds: ["ai", "ml", "dl", "nlp", "cv", "nn", "transformers"],
+  },
+  "DOC-002": {
+    title: "Machine Learning",
+    nodeIds: ["ml", "nn", "dl", "ai"],
+  },
+  "DOC-003": {
+    title: "Deep Learning",
+    nodeIds: ["dl", "nn", "transformers", "ml"],
+  },
+  "DOC-004": {
+    title: "Natural Language Processing",
+    nodeIds: ["nlp", "transformers", "ai", "nn"],
+  },
+};
+
+const getDocumentGraph = (documentId?: string) => {
+  const config =
+    (documentId && documentGraphs[documentId]) ||
+    documentGraphs["DOC-001"];
+  const nodes = initialNodes.filter((node) =>
+    config.nodeIds.includes(node.id)
+  );
+  const nodeIds = new Set(nodes.map((node) => node.id));
+  const edges = initialEdges.filter(
+    (edge) =>
+      nodeIds.has(edge.source) && nodeIds.has(edge.target)
+  );
+
+  return { title: config.title, nodes, edges };
+};
+
+interface KnowledgeGraphPageProps {
+  documentId?: string;
+}
+
+export default function KnowledgeGraphPage({
+  documentId,
+}: KnowledgeGraphPageProps) {
+  const documentGraph = getDocumentGraph(documentId);
+
   const [nodes, setNodes, onNodesChange] =
-    useNodesState<GraphNode>(initialNodes);
+    useNodesState<GraphNode>(documentGraph.nodes);
 
   const [edges, setEdges, onEdgesChange] =
-    useEdgesState(initialEdges);
+    useEdgesState(documentGraph.edges);
 
   const [selectedNode, setSelectedNode] =
     useState<GraphNode | null>(null);
@@ -300,8 +348,8 @@ export default function KnowledgeGraphPage() {
   );
 
   const updateGraph = () => {
-    setNodes(initialNodes);
-    setEdges(initialEdges);
+    setNodes(documentGraph.nodes);
+    setEdges(documentGraph.edges);
     setSelectedNode(null);
     setSearch("");
     setFilter("All");
@@ -329,7 +377,9 @@ export default function KnowledgeGraphPage() {
           <h1>Knowledge Graphs</h1>
 
           <p>
-            Explore concepts and discover relationships between ideas.
+            {documentId
+              ? `${documentGraph.title} (${documentId})`
+              : "Explore concepts and discover relationships between ideas."}
           </p>
         </div>
 
