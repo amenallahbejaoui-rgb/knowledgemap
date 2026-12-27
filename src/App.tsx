@@ -151,7 +151,7 @@ function App() {
 
           <button
             className="primary-button"
-            onClick={() => setActivePage("Upload Document")}
+            onClick={() => setActivePage("Documents")}
           >
             <Plus size={18} />
             Upload Document
@@ -416,7 +416,9 @@ function App() {
     <div className="app-container">
       <Sidebar
         activePage={activePage}
-        onNavigate={setActivePage}
+        onNavigate={(page) =>
+          setActivePage(page === "Upload Document" ? "Documents" : page)
+        }
       />
 
       <main className="main-content">
